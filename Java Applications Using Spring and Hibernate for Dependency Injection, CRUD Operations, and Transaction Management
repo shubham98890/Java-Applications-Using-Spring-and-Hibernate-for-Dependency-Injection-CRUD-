@@ -1,0 +1,316 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 
+         http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>com.example</groupId>
+    <artifactId>SpringHibernateCRUDApp</artifactId>
+    <version>1.0</version>
+
+    <dependencies>
+        <!-- Spring Core -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-context</artifactId>
+            <version>5.3.36</version>
+        </dependency>
+
+        <!-- Spring ORM -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-orm</artifactId>
+            <version>5.3.36</version>
+        </dependency>
+
+        <!-- Hibernate -->
+        <dependency>
+            <groupId>org.hibernate</groupId>
+            <artifactId>hibernate-core</artifactId>
+            <version>5.6.15.Final</version>
+        </dependency>
+
+        <!-- MySQL Connector -->
+        <dependency>
+            <groupId>mysql</groupId>
+            <artifactId>mysql-connector-java</artifactId>
+            <version>8.0.33</version>
+        </dependency>
+
+        <!-- JPA API -->
+        <dependency>
+            <groupId>javax.persistence</groupId>
+            <artifactId>javax.persistence-api</artifactId>
+            <version>2.2</version>
+        </dependency>
+    </dependencies>
+
+</project>
+CREATE DATABASE springdb;
+USE springdb;
+
+CREATE TABLE student (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(100),
+  course VARCHAR(100)
+);
+<!DOCTYPE hibernate-configuration PUBLIC
+    "-//Hibernate/Hibernate Configuration DTD 3.0//EN"
+    "http://hibernate.sourceforge.net/hibernate-configuration-3.0.dtd">
+
+<hibernate-configuration>
+    <session-factory>
+        <property name="hibernate.connection.driver_class">com.mysql.cj.jdbc.Driver</property>
+        <property name="hibernate.connection.url">jdbc:mysql://localhost:3306/springdb</property>
+        <property name="hibernate.connection.username">root</property>
+        <property name="hibernate.connection.password">yourpassword</property>
+        <property name="hibernate.dialect">org.hibernate.dialect.MySQL8Dialect</property>
+        <property name="hibernate.hbm2ddl.auto">update</property>
+        <property name="show_sql">true</property>
+
+        <mapping class="com.example.app.model.Student"/>
+    </session-factory>
+</hibernate-configuration>
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:tx="http://www.springframework.org/schema/tx"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans 
+           http://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/tx 
+           http://www.springframework.org/schema/tx/spring-tx.xsd">
+
+    <!-- Hibernate SessionFactory -->
+    <bean id="sessionFactory" class="org.springframework.orm.hibernate5.LocalSessionFactoryBean">
+        <property name="configLocation" value="classpath:hibernate.cfg.xml"/>
+    </bean>
+
+    <!-- Transaction Manager -->
+    <bean id="transactionManager" class="org.springframework.orm.hibernate5.HibernateTransactionManager">
+        <property name="sessionFactory" ref="sessionFactory"/>
+    </bean>
+
+    <!-- DAO Bean -->
+    <bean id="studentDAO" class="com.example.app.dao.StudentDAOImpl">
+        <property name="sessionFactory" ref="sessionFactory"/>
+    </bean>
+
+    <!-- Service Bean -->
+    <bean id="studentService" class="com.example.app.service.StudentServiceImpl">
+        <property name="studentDAO" ref="studentDAO"/>
+    </bean>
+
+    <!-- Enable Annotation-based Transactions -->
+    <tx:annotation-driven transaction-manager="transactionManager"/>
+</beans>
+package com.example.app.model;
+
+import javax.persistence.*;
+
+@Entity
+@Table(name = "student")
+public class Student {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    private String name;
+    private String course;
+
+    public Student() {}
+
+    public Student(String name, String course) {
+        this.name = name;
+        this.course = course;
+    }
+
+    // Getters and Setters
+    public int getId() { return id; }
+    public void setId(int id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getCourse() { return course; }
+    public void setCourse(String course) { this.course = course; }
+
+    @Override
+    public String toString() {
+        return id + " | " + name + " | " + course;
+    }
+}
+package com.example.app.dao;
+
+import java.util.List;package com.example.app.dao;
+
+import java.util.List;
+import org.hibernate.SessionFactory;
+import org.hibernate.Session;
+import org.hibernate.Transaction;
+import com.example.app.model.Student;
+
+public class StudentDAOImpl implements StudentDAO {
+    private SessionFactory sessionFactory;
+
+    public void setSessionFactory(SessionFactory sessionFactory) {
+        this.sessionFactory = sessionFactory;
+    }
+
+    @Override
+    public void saveStudent(Student student) {
+        Session session = sessionFactory.openSession();
+        Transaction tx = session.beginTransaction();
+        session.save(student);
+        tx.commit();
+        session.close();
+    }
+
+    @Override
+    public List<Student> getAllStudents() {
+        Session session = sessionFactory.openSession();
+        List<Student> list = session.createQuery("from Student", Student.class).list();
+        session.close();
+        return list;
+    }
+
+    @Override
+    public void updateStudent(Student student) {
+        Session session = sessionFactory.openSession();
+        Transaction tx = session.beginTransaction();
+        session.update(student);
+        tx.commit();
+        session.close();
+    }
+
+    @Override
+    public void deleteStudent(int id) {
+        Session session = sessionFactory.openSession();
+        Transaction tx = session.beginTransaction();
+        Student s = session.get(Student.class, id);
+        if (s != null) session.delete(s);
+        tx.commit();
+        session.close();
+    }
+}
+package com.example.app.service;
+
+import java.util.List;
+import com.example.app.model.Student;
+
+public interface StudentService {
+    void addStudent(Student s);
+    List<Student> getStudents();
+    void updateStudent(Student s);
+    void deleteStudent(int id);
+}
+package com.example.app.service;
+
+import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
+import com.example.app.dao.StudentDAO;
+import com.example.app.model.Student;
+
+public class StudentServiceImpl implements StudentService {
+
+    private StudentDAO studentDAO;
+
+    public void setStudentDAO(StudentDAO studentDAO) {
+        this.studentDAO = studentDAO;
+    }
+
+    @Transactional
+    @Override
+    public void addStudent(Student s) {
+        studentDAO.saveStudent(s);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Student> getStudents() {
+        return studentDAO.getAllStudents();
+    }
+
+    @Transactional
+    @Override
+    public void updateStudent(Student s) {
+        studentDAO.updateStudent(s);
+    }
+
+    @Transactional
+    @Override
+    public void deleteStudent(int id) {
+        studentDAO.deleteStudent(id);
+    }
+}
+package com.example.app;
+
+import java.util.Scanner;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.support.ClassPathXmlApplicationContext;
+import com.example.app.model.Student;
+import com.example.app.service.StudentService;
+
+public class MainApp {
+    public static void main(String[] args) {
+        ApplicationContext ctx = new ClassPathXmlApplicationContext("applicationContext.xml");
+        StudentService service = (StudentService) ctx.getBean("studentService");
+
+        Scanner sc = new Scanner(System.in);
+
+        while (true) {
+            System.out.println("\n1. Add Student\n2. View Students\n3. Update Student\n4. Delete Student\n5. Exit");
+            System.out.print("Enter choice: ");
+            int ch = sc.nextInt();
+
+            switch (ch) {
+                case 1:
+                    System.out.print("Enter name: ");
+                    String name = sc.next();
+                    System.out.print("Enter course: ");
+                    String course = sc.next();
+                    service.addStudent(new Student(name, course));
+                    System.out.println("✅ Student Added!");
+                    break;
+
+                case 2:
+                    for (Student s : service.getStudents()) {
+                        System.out.println(s);
+                    }
+                    break;
+
+                case 3:
+                    System.out.print("Enter ID to update: ");
+                    int id = sc.nextInt();
+                    System.out.print("Enter new name: ");
+                    name = sc.next();
+                    System.out.print("Enter new course: ");
+                    course = sc.next();
+                    Student s = new Student(name, course);
+                    s.setId(id);
+                    service.updateStudent(s);
+                    System.out.println("✅ Student Updated!");
+                    break;
+
+                case 4:
+                    System.out.print("Enter ID to delete: ");
+                    service.deleteStudent(sc.nextInt());
+                    System.out.println("✅ Student Deleted!");
+                    break;
+
+                case 5:
+                    System.exit(0);
+            }
+        }
+    }
+}
+
+import com.example.app.model.Student;
+
+public interface StudentDAO {
+    void saveStudent(Student student);
+    List<Student> getAllStudents();
+    void updateStudent(Student student);
+    void deleteStudent(int id);
+}
